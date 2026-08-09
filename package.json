@@ -10,10 +10,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@sanity/client": "^7.26.2",
+    "@sanity/vision": "^6.9.1",
     "@tailwindcss/vite": "^4.3.3",
     "lucide-react": "^1.30.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "sanity": "^6.9.1",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {

@@ -1,4 +1,11 @@
-import { useState, useMemo, useEffect, type ComponentType, type SVGProps } from "react";
+import {
+  useState,
+  useMemo,
+  useCallback,
+  useEffect,
+  type ComponentType,
+  type SVGProps,
+} from "react";
 import {
   Coffee,
   Leaf,
@@ -23,112 +30,30 @@ import {
   MessageCircle,
   Sparkles,
 } from "lucide-react";
+import { client, menuQuery, type MenuItemData } from "./sanity";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 type Lang = "en" | "am";
 
-type CategoryId =
-  | "coffee"
-  | "machiato"
-  | "tea"
-  | "cold"
-  | "breakfast"
-  | "fastfood"
-  | "pastry";
-
 type TagKey = "signature" | "spicy" | "veg";
 
+const CATEGORY_ICONS: Record<string, IconType> = {
+  coffee: Coffee,
+  machiato: Coffee,
+  tea: Leaf,
+  cold: CupSoda,
+  breakfast: Egg,
+  fastfood: Sandwich,
+  pastry: Cookie,
+};
+
 interface Category {
-  id: CategoryId;
+  id: string;
   label: string;
   labelAm: string;
+  order: number;
   icon: IconType;
 }
-
-interface MenuItem {
-  id: number;
-  category: CategoryId;
-  name: string;
-  local: string | null;
-  desc: string;
-  price: number;
-  tags: TagKey[];
-  image?: string;
-}
-
-const CATEGORIES: Category[] = [
-  { id: "coffee", label: "Coffee", labelAm: "ቡና", icon: Coffee },
-  { id: "machiato", label: "Macchiato", labelAm: "ማኪያቶ", icon: Coffee },
-  { id: "tea", label: "Tea", labelAm: "ሻይ", icon: Leaf },
-  { id: "cold", label: "Cold & Juice", labelAm: "ቀዝቃዛ መጠጦች", icon: CupSoda },
-  { id: "breakfast", label: "Breakfast", labelAm: "ቁርስ", icon: Egg },
-  { id: "fastfood", label: "Fast Food", labelAm: "ፈጣን ምግብ", icon: Sandwich },
-  { id: "pastry", label: "Pastries", labelAm: "ፓስትሪ", icon: Cookie },
-];
-
-const IMG = "https://images.unsplash.com/photo-";
-const PHOTO = (id: string) => `${IMG}${id}?w=640&auto=format&fit=crop&q=60`;
-
-const HERO_IMG = `${IMG}1554118811-1e0d58224f24?w=900&auto=format&fit=crop&q=60`;
-
-const ITEMS: MenuItem[] = [
-  // Coffee
-  { id: 1, category: "coffee", name: "Buna", local: "ቡና", desc: "Freshly roasted, hand-poured from the jebena, the way it's always been made.", price: 40, tags: ["signature"], image: PHOTO("1509042239860-f550ce710b93") },
-  { id: 2, category: "coffee", name: "Espresso", local: null, desc: "Short, dark, and no apologies.", price: 45, tags: [], image: PHOTO("1510591509098-f4fdc6d0ff04") },
-  { id: 3, category: "coffee", name: "Americano", local: null, desc: "Espresso, hot water, room to think.", price: 55, tags: [], image: PHOTO("1495474472287-4d71bcdd2085") },
-  { id: 4, category: "coffee", name: "Cappuccino", local: null, desc: "Equal parts espresso, steamed milk, and foam.", price: 65, tags: [], image: PHOTO("1541167760496-1628856ab772") },
-  { id: 5, category: "coffee", name: "Mocha", local: null, desc: "Espresso and steamed milk with dark chocolate.", price: 75, tags: [], image: PHOTO("1498804103079-a6351b050096") },
-  { id: 6, category: "coffee", name: "Cortado", local: null, desc: "Espresso cut with a splash of warm milk, nothing more.", price: 60, tags: [] },
-  { id: 7, category: "coffee", name: "Buna Special", local: "ቡና ስፔሻል", desc: "Sidamo beans, a knob of butter, a pinch of salt — a highland classic.", price: 70, tags: ["signature"] },
-
-  // Macchiato
-  { id: 8, category: "machiato", name: "Macchiato", local: null, desc: "Espresso 'stained' with a spoon of foam. Addis's favorite order.", price: 50, tags: ["signature"], image: PHOTO("1572442388796-11668a67e53d") },
-  { id: 9, category: "machiato", name: "Double Macchiato", local: null, desc: "Two shots, one spoon of foam, all business.", price: 60, tags: [] },
-  { id: 10, category: "machiato", name: "Iced Macchiato", local: null, desc: "Chilled over ice, foam floating on top.", price: 65, tags: [], image: PHOTO("1461023058943-07fcbe16d735") },
-  { id: 11, category: "machiato", name: "Caramel Macchiato", local: null, desc: "Vanilla, steamed milk, espresso, a caramel drizzle.", price: 70, tags: [] },
-  { id: 12, category: "machiato", name: "Spiced Macchiato", local: null, desc: "Cardamom and cinnamon folded into the foam.", price: 70, tags: ["signature"] },
-  { id: 13, category: "machiato", name: "Flat White", local: null, desc: "Ristretto shots under a thin layer of velvet milk.", price: 65, tags: [] },
-
-  // Tea
-  { id: 14, category: "tea", name: "Shai", local: "ሻይ", desc: "Black tea, brewed strong, poured hot.", price: 25, tags: [], image: PHOTO("1544787219-7f47ccb76574") },
-  { id: 15, category: "tea", name: "Milk Tea", local: null, desc: "Shai softened with steamed milk.", price: 30, tags: [] },
-  { id: 16, category: "tea", name: "Ginger Tea", local: null, desc: "Fresh ginger, steeped long, served warm.", price: 35, tags: [] },
-  { id: 17, category: "tea", name: "Tenadam Herbal Tea", local: "ጤናዓደም", desc: "Ethiopian rue leaves, earthy and grounding.", price: 35, tags: ["signature"] },
-  { id: 18, category: "tea", name: "Green Tea", local: null, desc: "Light, grassy, gently caffeinated.", price: 35, tags: [], image: PHOTO("1627435601361-ec25f5b1d0e5") },
-  { id: 19, category: "tea", name: "Lemon & Honey Tea", local: null, desc: "Black tea, fresh lemon, our own honey.", price: 40, tags: [], image: PHOTO("1556679343-c7306c1976bc") },
-
-  // Cold & Juice
-  { id: 20, category: "cold", name: "Iced Coffee", local: null, desc: "Cold-poured buna over ice, unsweetened.", price: 60, tags: [] },
-  { id: 21, category: "cold", name: "Avocado Juice", local: null, desc: "Thick, creamy, spooned as much as sipped.", price: 55, tags: [], image: PHOTO("1610970881699-44a5587cabec") },
-  { id: 22, category: "cold", name: "Spris", local: "ስፕሪስ", desc: "Layered avocado, mango, and papaya in one glass.", price: 70, tags: ["signature"] },
-  { id: 23, category: "cold", name: "Mango Juice", local: null, desc: "Ripe mango, blended fresh to order.", price: 55, tags: [], image: PHOTO("1546173159-315724a31696") },
-  { id: 24, category: "cold", name: "Fresh Lemonade", local: null, desc: "Lemon, a little sugar, a lot of ice.", price: 45, tags: [], image: PHOTO("1523677011781-c91d1bbe2f9e") },
-  { id: 25, category: "cold", name: "Iced Tea", local: null, desc: "Chilled shai over ice with a lemon wedge.", price: 45, tags: [] },
-
-  // Breakfast
-  { id: 26, category: "breakfast", name: "Ful Medames", local: "ፉል", desc: "Mashed fava beans, olive oil, chili, served with fresh bread.", price: 90, tags: ["veg"] },
-  { id: 27, category: "breakfast", name: "Chechebsa", local: "ጨጨብሳ", desc: "Shredded flatbread tossed in berbere butter.", price: 85, tags: [] },
-  { id: 28, category: "breakfast", name: "Firfir", local: "ፍርፍር", desc: "Torn injera folded through a spiced tomato sauce.", price: 95, tags: ["spicy"] },
-  { id: 29, category: "breakfast", name: "Genfo", local: "ገንፎ", desc: "Barley porridge with a well of spiced butter at the center.", price: 80, tags: ["veg"] },
-  { id: 30, category: "breakfast", name: "Scrambled Eggs & Toast", local: null, desc: "Soft eggs, herbs, buttered toast.", price: 75, tags: [], image: PHOTO("1482049016688-2d3e1b311543") },
-  { id: 31, category: "breakfast", name: "Honey Pancake Stack", local: null, desc: "Three pancakes, warm honey, cinnamon butter.", price: 90, tags: ["signature"], image: PHOTO("1567620905732-2d1ec7ab7445") },
-
-  // Fast Food
-  { id: 32, category: "fastfood", name: "Yohana's Cheeseburger", local: null, desc: "Beef patty, cheddar, house sauce, toasted bun.", price: 180, tags: ["signature"], image: PHOTO("1568901346375-23c9450c58cd") },
-  { id: 33, category: "fastfood", name: "Club Sandwich", local: null, desc: "Chicken, egg, lettuce, tomato, triple-stacked.", price: 160, tags: [], image: PHOTO("1528735602780-2552fd46c7af") },
-  { id: 34, category: "fastfood", name: "Chicken Sambusa (3 pcs)", local: null, desc: "Crisp pastry, spiced chicken filling.", price: 90, tags: ["spicy"] },
-  { id: 35, category: "fastfood", name: "Margherita Pizza", local: null, desc: "Personal size, tomato, mozzarella, basil.", price: 220, tags: [], image: PHOTO("1513104890138-7c749659a591") },
-  { id: 36, category: "fastfood", name: "Loaded Fries", local: null, desc: "Fries, melted cheese, jalapeño, house sauce.", price: 110, tags: ["spicy"], image: PHOTO("1573080496219-bb080dd4f877") },
-  { id: 37, category: "fastfood", name: "Hot Dog", local: null, desc: "Grilled sausage, mustard, crisp onions.", price: 130, tags: [], image: PHOTO("1623246123320-0d6636755796") },
-
-  // Pastries
-  { id: 38, category: "pastry", name: "Butter Croissant", local: null, desc: "Laminated, flaky, baked each morning.", price: 55, tags: [], image: PHOTO("1555507036-ab1f4038808a") },
-  { id: 39, category: "pastry", name: "Honey Cake Slice", local: null, desc: "Layered sponge soaked in our own honey.", price: 85, tags: ["signature"] },
-  { id: 40, category: "pastry", name: "Baklava", local: null, desc: "Walnut, phyllo, honey syrup.", price: 65, tags: [] },
-  { id: 41, category: "pastry", name: "Chocolate Chip Cookie", local: null, desc: "Chewy center, crisp edge.", price: 40, tags: [], image: PHOTO("1499636136210-6f4ee915583e") },
-  { id: 42, category: "pastry", name: "Glazed Donut", local: null, desc: "Simple, sweet, still warm.", price: 45, tags: [], image: PHOTO("1551024601-bec78aea704b") },
-  { id: 43, category: "pastry", name: "Cinnamon Roll", local: null, desc: "Rolled, baked, finished with icing.", price: 70, tags: [], image: PHOTO("1509365465985-25d11c17e812") },
-];
 
 const TAG_META: Record<TagKey, { label: string; labelAm: string; icon: IconType; className: string }> = {
   signature: { label: "Signature", labelAm: "ተመራጭ", icon: Star, className: "bg-[#FEF3C7]/70 text-[#B45309] border-[#F59E0B]/30" },
@@ -138,11 +63,6 @@ const TAG_META: Record<TagKey, { label: string; labelAm: string; icon: IconType;
 
 type Copy = {
   tagline: string;
-  open: string;
-  heroKicker: string;
-  heroTitle1: string;
-  heroTitle2: string;
-  heroBody: string;
   searchPlaceholder: string;
   all: string;
   items: string;
@@ -174,17 +94,18 @@ type Copy = {
   specials: string;
   specialsTitle: string;
   specialsNote: string;
+  emptyMenuTitle: string;
+  emptyMenuHint: string;
+  openStudio: string;
+  loadError: string;
+  retry: string;
+  manageMenu: string;
+  loading: string;
 };
 
 const COPY: Record<Lang, Copy> = {
   en: {
     tagline: "Coffee, Kitchen & Community",
-    open: "Open now",
-    heroKicker: "Addis Ababa · Est. 6:30am daily",
-    heroTitle1: "Busy as a hive,",
-    heroTitle2: "warm as buna.",
-    heroBody:
-      "Coffee roasted and poured the traditional way, breakfast made to order, and a kitchen that doesn't slow down — all in one hive.",
     searchPlaceholder: "Search the menu — buna, ful, pizza…",
     all: "All",
     items: "items",
@@ -216,15 +137,16 @@ const COPY: Record<Lang, Copy> = {
     specials: "Specials",
     specialsTitle: "Today's Specials",
     specialsNote: "While it lasts · ask our team",
+    emptyMenuTitle: "The menu is empty.",
+    emptyMenuHint: "Add your first items in the Studio.",
+    openStudio: "Open Studio",
+    loadError: "Could not load the menu.",
+    retry: "Try again",
+    manageMenu: "Manage menu",
+    loading: "Loading menu…",
   },
   am: {
     tagline: "ቡና፣ ኩሽና እና ማህበረሰብ",
-    open: "አሁን ክፍት",
-    heroKicker: "አዲስ አበባ · በየቀኑ ከጧት 6:30",
-    heroTitle1: "እንደ ቀፎ ተጠምዶ፣",
-    heroTitle2: "እንደ ቡና ሞቅ ያለ።",
-    heroBody:
-      "ቡና በባህላዊ መንገድ ተጠብሶ የሚቀርብ፣ ቁርስ በትዕዛዝ የሚዘጋጅ፣ የማያቆም ኩሽና — ሁሉም በአንድ ቀፎ ውስጥ።",
     searchPlaceholder: "ምናሌውን ይፈልጉ — ቡና፣ ፉል፣ ፒዛ…",
     all: "ሁሉም",
     items: "ዓይነቶች",
@@ -256,18 +178,22 @@ const COPY: Record<Lang, Copy> = {
     specials: "ልዩ",
     specialsTitle: "የዛሬ ልዩዎች",
     specialsNote: "እስኪያለቅ ድረስ · ቡድናችንን ይጠይቁ",
+    emptyMenuTitle: "ምናሌው ባዶ ነው።",
+    emptyMenuHint: "የመጀመሪያ ዕቃዎችዎን በስቱዲዮ ውስጥ ያክሉ።",
+    openStudio: "ስቱዲዮን ይክፈቱ",
+    loadError: "ምናሌውን ማምጣት አልተቻለም።",
+    retry: "እንደገና ይሞክሩ",
+    manageMenu: "ምናሌ ያስተዳድሩ",
+    loading: "ምናሌ በመጫን ላይ…",
   },
 };
 
-const POPULAR_IDS = [1, 22, 31, 32];
+type ActiveFilter = "all" | string;
 
-const SPECIALS_IDS = [7, 22, 31, 32];
+type Cart = Record<string, number>;
 
-type ActiveFilter = "all" | CategoryId;
-
-type Cart = Record<number, number>;
-
-const itemName = (item: MenuItem, lang: Lang) => (lang === "am" ? (item.local ?? item.name) : item.name);
+const itemName = (item: MenuItemData, lang: Lang) =>
+  lang === "am" ? (item.local || item.name) : item.name;
 
 export default function YohanasHiveMenu() {
   const [lang, setLang] = useState<Lang>("en");
@@ -278,8 +204,26 @@ export default function YohanasHiveMenu() {
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [specialsOpen, setSpecialsOpen] = useState(false);
+  const [data, setData] = useState<MenuItemData[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const t = COPY[lang];
+
+  const load = useCallback(async () => {
+    setError(null);
+    setData(null);
+    try {
+      const result = await client.fetch<MenuItemData[]>(menuQuery);
+      setData(result);
+    } catch {
+      setError(t.loadError);
+      setData([]);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     if (!specialsOpen) return;
@@ -296,7 +240,7 @@ export default function YohanasHiveMenu() {
       setShowTop(window.scrollY > 640);
       const marker = window.scrollY + markerBase();
       let current: ActiveFilter = "all";
-      for (const cat of CATEGORIES) {
+      for (const cat of categories) {
         const el = document.getElementById(cat.id);
         if (!el) continue;
         const top = el.getBoundingClientRect().top + window.scrollY;
@@ -308,34 +252,49 @@ export default function YohanasHiveMenu() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  });
+
+  const categories = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<string, Category>();
+    for (const item of data) {
+      const c = item.category;
+      if (!map.has(c.id)) {
+        map.set(c.id, {
+          id: c.id,
+          label: c.title,
+          labelAm: c.titleAm || c.title,
+          order: c.order,
+          icon: CATEGORY_ICONS[c.id] ?? Coffee,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.order - b.order);
+  }, [data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ITEMS.filter((item) => {
+    return (data ?? []).filter((item) => {
       const haystack = `${item.name} ${item.local ?? ""} ${item.desc}`.toLowerCase();
       return q === "" || haystack.includes(q);
     });
-  }, [query]);
+  }, [query, data]);
 
   const grouped = useMemo(() => {
-    const map = {} as Record<CategoryId, MenuItem[]>;
-    CATEGORIES.forEach((c) => (map[c.id] = []));
-    filtered.forEach((item) => {
-      map[item.category]?.push(item);
-    });
+    const map: Record<string, MenuItemData[]> = {};
+    for (const cat of categories) map[cat.id] = [];
+    for (const item of filtered) map[item.category.id]?.push(item);
     return map;
-  }, [filtered]);
+  }, [filtered, categories]);
 
-  const visibleCategories = CATEGORIES.filter((c) => grouped[c.id]?.length > 0);
+  const visibleCategories = categories.filter((c) => (grouped[c.id]?.length ?? 0) > 0);
 
   const cartRows = useMemo(
     () =>
-      ITEMS.filter((i) => (cart[i.id] ?? 0) > 0).map((item) => ({
-        item,
-        qty: cart[item.id] ?? 0,
-      })),
-    [cart]
+      (data ?? [])
+        .filter((i) => (cart[i._id] ?? 0) > 0)
+        .map((item) => ({ item, qty: cart[item._id] ?? 0 })),
+    [cart, data]
   );
 
   const cartCount = useMemo(
@@ -343,19 +302,22 @@ export default function YohanasHiveMenu() {
     [cart]
   );
 
-  const cartTotal = useMemo(
-    () =>
-      Object.entries(cart).reduce(
-        (sum, [id, qty]) => sum + (ITEMS.find((i) => i.id === Number(id))?.price ?? 0) * qty,
-        0
-      ),
-    [cart]
-  );
-
   const cartBarVisible = cartCount > 0 && !cartOpen;
 
-  const add = (id: number) => setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }));
-  const dec = (id: number) =>
+  const cartTotal = useMemo(
+    () => (data ?? []).reduce((sum, item) => sum + (cart[item._id] ?? 0) * item.price, 0),
+    [cart, data]
+  );
+
+  const specials = useMemo(() => (data ?? []).filter((i) => i.special), [data]);
+
+  const popular = useMemo(
+    () => (specials.length > 0 ? specials : (data ?? []).slice(0, 4)),
+    [specials, data]
+  );
+
+  const add = (id: string) => setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }));
+  const dec = (id: string) =>
     setCart((c) => {
       const next = { ...c };
       const qty = (next[id] ?? 0) - 1;
@@ -363,7 +325,7 @@ export default function YohanasHiveMenu() {
       else next[id] = qty;
       return next;
     });
-  const remove = (id: number) =>
+  const remove = (id: string) =>
     setCart((c) => {
       const next = { ...c };
       delete next[id];
@@ -409,18 +371,6 @@ export default function YohanasHiveMenu() {
       "noopener"
     );
   };
-
-  const popular = POPULAR_IDS.map((id) => ITEMS.find((i) => i.id === id)).filter(
-    (i): i is MenuItem => Boolean(i)
-  );
-
-  const specials = useMemo(
-    () =>
-      SPECIALS_IDS.map((id) => ITEMS.find((i) => i.id === id)).filter(
-        (i): i is MenuItem => Boolean(i)
-      ),
-    []
-  );
 
   return (
     <div className="min-h-screen w-full bg-[#FAF7F2] text-[#1C1917]">
@@ -489,51 +439,6 @@ export default function YohanasHiveMenu() {
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-[#E7E5E4]">
-        <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-[#FDE68A]/40 blur-3xl pointer-events-none" />
-        <div className="relative max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-12 sm:pb-20 grid sm:grid-cols-[1fr_320px] sm:items-center gap-10">
-          <div className="rise-in">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#B45309] mb-4">{t.heroKicker}</p>
-            <h1 className="font-display text-[2.4rem] sm:text-[3.4rem] leading-[1.04] font-semibold tracking-tight text-[#1C1917]">
-              {t.heroTitle1}
-              <br />
-              <span className="font-display-italic text-[#B45309]">{t.heroTitle2}</span>
-            </h1>
-            <p className="font-body text-[15px] sm:text-[17px] text-[#57534E] mt-5 leading-relaxed max-w-md">{t.heroBody}</p>
-
-            <div className="mt-8 relative max-w-md">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A8A29E]" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="font-body w-full pl-11 pr-10 py-3.5 rounded-full bg-white border border-[#E7E5E4] text-sm placeholder:text-[#A8A29E] outline-none focus:border-[#F59E0B] focus:ring-4 focus:ring-[#F59E0B]/15 transition shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
-              />
-              {query && (
-                <button
-                  onClick={() => setQuery("")}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#A8A29E] hover:text-[#1C1917] transition"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="hidden sm:block relative">
-            <div className="absolute -top-4 -right-4 w-full h-full rounded-[2rem] bg-[#FDE68A]/70 rotate-2" />
-            <img
-              src={HERO_IMG}
-              alt="Inside Yohana's Hive café"
-              className="relative w-full h-72 rounded-[2rem] object-cover shadow-[0_24px_48px_-24px_rgba(28,25,23,0.3)]"
-            />
-          </div>
-        </div>
-      </section>
-
       {/* Mobile sticky category tabs */}
       <nav className="sm:hidden sticky top-16 z-20 bg-[#FAF7F2]/95 backdrop-blur border-b border-[#E7E5E4]">
         <div className="flex flex-wrap gap-1.5 px-5 py-2.5">
@@ -543,7 +448,7 @@ export default function YohanasHiveMenu() {
             isActive={active === "all"}
             onClick={() => goTo("all")}
           />
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <PillButton
               key={cat.id}
               compact
@@ -559,8 +464,12 @@ export default function YohanasHiveMenu() {
       <nav className="hidden sm:block border-b border-[#E7E5E4] bg-white/60">
         <div className="max-w-5xl mx-auto px-8 py-5">
           <div className="flex flex-wrap justify-center gap-2">
-            <PillButton label={lang === "am" ? "ሁሉም" : t.all} isActive={active === "all"} onClick={() => goTo("all")} />
-            {CATEGORIES.map((cat) => (
+            <PillButton
+              label={lang === "am" ? "ሁሉም" : t.all}
+              isActive={active === "all"}
+              onClick={() => goTo("all")}
+            />
+            {categories.map((cat) => (
               <PillButton
                 key={cat.id}
                 label={lang === "am" ? cat.labelAm : cat.label}
@@ -573,10 +482,31 @@ export default function YohanasHiveMenu() {
       </nav>
 
       {/* Menu */}
-      <main className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-16 pb-32 sm:pb-16">
+      <main className="max-w-5xl mx-auto px-5 sm:px-8 py-8 sm:py-12 pb-32 sm:pb-16">
         <p aria-live="polite" className="sr-only">
           {filtered.length} items shown
         </p>
+
+        {/* Search */}
+        <div className="relative max-w-md mb-8 sm:mx-auto">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A8A29E]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="font-body w-full pl-11 pr-10 py-3.5 rounded-full bg-white border border-[#E7E5E4] text-sm placeholder:text-[#A8A29E] outline-none focus:border-[#F59E0B] focus:ring-4 focus:ring-[#F59E0B]/15 transition shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#A8A29E] hover:text-[#1C1917] transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
 
         {/* Tag legend */}
         <div className="flex items-center justify-between gap-3 mb-8">
@@ -603,14 +533,40 @@ export default function YohanasHiveMenu() {
           </p>
         )}
 
-        {visibleCategories.length === 0 ? (
+        {error ? (
+          <div className="text-center py-20">
+            <p className="font-display text-2xl text-[#1C1917]">{error}</p>
+            <button
+              onClick={() => void load()}
+              className="font-body mt-6 text-sm px-5 py-2.5 rounded-full bg-[#1C1917] text-white hover:bg-[#1C1917]/85 transition active:scale-95"
+            >
+              {t.retry}
+            </button>
+          </div>
+        ) : data === null ? (
+          <div className="py-24 flex flex-col items-center justify-center gap-4">
+            <div className="w-9 h-9 rounded-full border-2 border-[#E7E5E4] border-t-[#B45309] animate-spin" />
+            <p className="sr-only">{t.loading}</p>
+          </div>
+        ) : data.length === 0 ? (
+          <div className="text-center py-20">
+            <p className="font-display text-2xl text-[#1C1917]">{t.emptyMenuTitle}</p>
+            <p className="font-body text-sm text-[#78716C] mt-2">{t.emptyMenuHint}</p>
+            <a
+              href="/studio"
+              className="inline-block font-body mt-6 text-sm px-5 py-2.5 rounded-full bg-[#1C1917] text-white hover:bg-[#1C1917]/85 transition"
+            >
+              {t.openStudio}
+            </a>
+          </div>
+        ) : visibleCategories.length === 0 ? (
           <div className="text-center py-20">
             <p className="font-display text-2xl text-[#1C1917]">{t.noResults}</p>
             <p className="font-body text-sm text-[#78716C] mt-2">{t.noResultsHint}</p>
             <div className="flex flex-wrap justify-center gap-2 mt-5">
               {popular.map((item) => (
                 <button
-                  key={item.id}
+                  key={item._id}
                   onClick={() => {
                     setQuery(item.name);
                     window.scrollTo({ top: 0 });
@@ -647,12 +603,12 @@ export default function YohanasHiveMenu() {
               <div className="grid sm:grid-cols-2 gap-5">
                 {grouped[cat.id].map((item) => (
                   <MenuCard
-                    key={item.id}
+                    key={item._id}
                     item={item}
                     lang={lang}
-                    qty={cart[item.id] ?? 0}
-                    onAdd={() => add(item.id)}
-                    onDec={() => dec(item.id)}
+                    qty={cart[item._id] ?? 0}
+                    onAdd={() => add(item._id)}
+                    onDec={() => dec(item._id)}
                   />
                 ))}
               </div>
@@ -673,6 +629,13 @@ export default function YohanasHiveMenu() {
               <span className="font-display font-semibold text-lg text-[#1C1917]">Yohana's Hive</span>
             </div>
             <p className="font-body text-sm text-[#78716C] leading-relaxed">{t.footerBlurb}</p>
+            <a
+              href="/studio"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#B45309] hover:text-[#1C1917] transition mt-4"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {t.manageMenu}
+            </a>
           </div>
           <div>
             <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#B45309] mb-3">{t.hours}</div>
@@ -795,11 +758,10 @@ export default function YohanasHiveMenu() {
                   <>
                     <ul className="flex-1 overflow-y-auto px-5">
                       {cartRows.map(({ item, qty }) => {
-                        const cat = CATEGORIES.find((c) => c.id === item.category) ?? CATEGORIES[0];
-                        const CatIcon = cat.icon;
+                        const CatIcon = CATEGORY_ICONS[item.category.id] ?? Coffee;
                         return (
                           <li
-                            key={item.id}
+                            key={item._id}
                             className="flex items-center gap-3 py-3.5 border-b border-[#E7E5E4]/60"
                           >
                             <div className="shrink-0 w-11 h-11 rounded-xl bg-[#F4EFE5] grid place-items-center">
@@ -815,7 +777,7 @@ export default function YohanasHiveMenu() {
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
-                                onClick={() => dec(item.id)}
+                                onClick={() => dec(item._id)}
                                 aria-label={`Remove one ${item.name}`}
                                 className="grid place-items-center w-8 h-8 rounded-full bg-white text-[#78716C] hover:text-[#1C1917] border border-[#E7E5E4] transition active:scale-95"
                               >
@@ -823,14 +785,14 @@ export default function YohanasHiveMenu() {
                               </button>
                               <span className="w-6 text-center font-mono text-sm text-[#1C1917]">{qty}</span>
                               <button
-                                onClick={() => add(item.id)}
+                                onClick={() => add(item._id)}
                                 aria-label={`Add one more ${item.name}`}
                                 className="grid place-items-center w-8 h-8 rounded-full bg-white text-[#78716C] hover:text-[#1C1917] border border-[#E7E5E4] transition active:scale-95"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                               <button
-                                onClick={() => remove(item.id)}
+                                onClick={() => remove(item._id)}
                                 aria-label={`Remove ${item.name} from order`}
                                 className="grid place-items-center w-8 h-8 rounded-full text-[#B91C1C]/60 hover:bg-[#FEE2E2]/60 transition active:scale-95 ml-1"
                               >
@@ -884,25 +846,27 @@ export default function YohanasHiveMenu() {
       )}
 
       {/* Today's specials */}
-      {specialsOpen && (
+      {specials.length > 0 && specialsOpen && (
         <div
           className="fixed inset-0 z-30 fade-in"
           onClick={() => setSpecialsOpen(false)}
           aria-hidden="true"
         />
       )}
-      <button
-        onClick={() => setSpecialsOpen((o) => !o)}
-        aria-expanded={specialsOpen}
-        aria-label={t.specialsTitle}
-        className={`fixed left-4 sm:left-6 z-40 flex items-center gap-2 bg-[#F59E0B] text-[#1C1917] font-body text-[13px] font-semibold pl-3 pr-4 py-2.5 rounded-full shadow-[0_8px_24px_-8px_rgba(245,158,11,0.7)] hover:shadow-[0_10px_28px_-8px_rgba(245,158,11,0.9)] transition active:scale-95 ${
-          cartBarVisible ? "bottom-24 sm:bottom-6" : "bottom-6"
-        }`}
-      >
-        <Sparkles className="w-4 h-4" />
-        {t.specials}
-      </button>
-      {specialsOpen && (
+      {specials.length > 0 && (
+        <button
+          onClick={() => setSpecialsOpen((o) => !o)}
+          aria-expanded={specialsOpen}
+          aria-label={t.specialsTitle}
+          className={`fixed left-4 sm:left-6 z-40 flex items-center gap-2 bg-[#F59E0B] text-[#1C1917] font-body text-[13px] font-semibold pl-3 pr-4 py-2.5 rounded-full shadow-[0_8px_24px_-8px_rgba(245,158,11,0.7)] hover:shadow-[0_10px_28px_-8px_rgba(245,158,11,0.9)] transition active:scale-95 ${
+            cartBarVisible ? "bottom-24 sm:bottom-6" : "bottom-6"
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          {t.specials}
+        </button>
+      )}
+      {specials.length > 0 && specialsOpen && (
         <div
           className={`fixed left-4 sm:left-6 z-40 w-[calc(100vw-2rem)] max-w-[22rem] ${
             cartBarVisible ? "bottom-40 sm:bottom-28" : "bottom-20 sm:bottom-28"
@@ -924,7 +888,7 @@ export default function YohanasHiveMenu() {
             </div>
             <ul className="max-h-[42vh] overflow-y-auto divide-y divide-[#E7E5E4]/70">
               {specials.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                <li key={item._id} className="flex items-center gap-3 px-4 py-3">
                   <MiniThumb item={item} />
                   <div className="min-w-0 flex-1">
                     <p className="font-display font-semibold text-[15px] text-[#1C1917] truncate">
@@ -934,9 +898,9 @@ export default function YohanasHiveMenu() {
                   </div>
                   <MiniStepper
                     item={item}
-                    qty={cart[item.id] ?? 0}
-                    onAdd={() => add(item.id)}
-                    onDec={() => dec(item.id)}
+                    qty={cart[item._id] ?? 0}
+                    onAdd={() => add(item._id)}
+                    onDec={() => dec(item._id)}
                   />
                 </li>
               ))}
@@ -947,72 +911,6 @@ export default function YohanasHiveMenu() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-interface MiniThumbProps {
-  item: MenuItem;
-}
-
-function MiniThumb({ item }: MiniThumbProps) {
-  const cat = CATEGORIES.find((c) => c.id === item.category) ?? CATEGORIES[0];
-  const [failed, setFailed] = useState(false);
-  const show = Boolean(item.image) && !failed;
-  return (
-    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#F4EFE5] shrink-0">
-      <div className="absolute inset-0 grid place-items-center">
-        <cat.icon className="w-5 h-5 text-[#D97706]/35" strokeWidth={1.5} />
-      </div>
-      {show && (
-        <img
-          src={item.image}
-          alt={item.name}
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      )}
-    </div>
-  );
-}
-
-interface MiniStepperProps {
-  item: MenuItem;
-  qty: number;
-  onAdd: () => void;
-  onDec: () => void;
-}
-
-function MiniStepper({ item, qty, onAdd, onDec }: MiniStepperProps) {
-  if (qty === 0) {
-    return (
-      <button
-        onClick={onAdd}
-        aria-label={`Add ${item.name} to order`}
-        className="grid place-items-center w-9 h-9 rounded-full bg-[#1C1917] text-white hover:bg-[#1C1917]/85 transition active:scale-95"
-      >
-        <Plus className="w-4 h-4 text-[#F59E0B]" />
-      </button>
-    );
-  }
-  return (
-    <div className="flex items-center gap-0.5 bg-[#1C1917] text-white rounded-full p-0.5">
-      <button
-        onClick={onDec}
-        aria-label={`Remove one ${item.name}`}
-        className="grid place-items-center w-7 h-7 rounded-full hover:bg-white/10 transition active:scale-95"
-      >
-        <Minus className="w-3 h-3" />
-      </button>
-      <span className="w-5 text-center font-mono text-[12px]">{qty}</span>
-      <button
-        onClick={onAdd}
-        aria-label={`Add one more ${item.name}`}
-        className="grid place-items-center w-7 h-7 rounded-full hover:bg-white/10 transition active:scale-95"
-      >
-        <Plus className="w-3 h-3" />
-      </button>
     </div>
   );
 }
@@ -1043,7 +941,7 @@ function PillButton({ label, isActive, onClick, compact }: PillButtonProps) {
 }
 
 interface MenuCardProps {
-  item: MenuItem;
+  item: MenuItemData;
   lang: Lang;
   qty: number;
   onAdd: () => void;
@@ -1051,15 +949,16 @@ interface MenuCardProps {
 }
 
 function MenuCard({ item, lang, qty, onAdd, onDec }: MenuCardProps) {
-  const cat = CATEGORIES.find((c) => c.id === item.category) ?? CATEGORIES[0];
+  const Icon = CATEGORY_ICONS[item.category.id] ?? Coffee;
+  const tags = item.tags.filter((tag): tag is TagKey => tag in TAG_META);
   return (
     <article className="group bg-white border border-[#E7E5E4] rounded-2xl overflow-hidden hover:border-[#F59E0B]/50 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-16px_rgba(28,25,23,0.18)] transition-all duration-200">
-      <Thumbnail image={item.image} name={item.name} Icon={cat.icon} />
+      <Thumbnail image={item.image ?? undefined} name={item.name} Icon={Icon} />
       <div className="p-4 sm:p-5">
         <div className="flex items-baseline gap-2 flex-wrap">
           {lang === "am" ? (
             <>
-              <h3 className="font-display font-semibold text-[17px] text-[#1C1917]">{item.local ?? item.name}</h3>
+              <h3 className="font-display font-semibold text-[17px] text-[#1C1917]">{item.local || item.name}</h3>
               {item.local && <span className="font-body text-[13px] text-[#A8A29E]">{item.name}</span>}
             </>
           ) : (
@@ -1070,9 +969,9 @@ function MenuCard({ item, lang, qty, onAdd, onDec }: MenuCardProps) {
           )}
         </div>
         <p className="font-body text-[13.5px] text-[#78716C] mt-1 leading-snug line-clamp-2">{item.desc}</p>
-        {item.tags.length > 0 && (
+        {tags.length > 0 && (
           <div className="flex gap-1.5 mt-2.5 flex-wrap">
-            {item.tags.map((tag) => {
+            {tags.map((tag) => {
               const meta = TAG_META[tag];
               const TagIcon = meta.icon;
               return (
@@ -1146,6 +1045,72 @@ function Thumbnail({ image, name, Icon }: ThumbnailProps) {
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
         />
       )}
+    </div>
+  );
+}
+
+interface MiniThumbProps {
+  item: MenuItemData;
+}
+
+function MiniThumb({ item }: MiniThumbProps) {
+  const Icon = CATEGORY_ICONS[item.category.id] ?? Coffee;
+  const [failed, setFailed] = useState(false);
+  const show = Boolean(item.image) && !failed;
+  return (
+    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#F4EFE5] shrink-0">
+      <div className="absolute inset-0 grid place-items-center">
+        <Icon className="w-5 h-5 text-[#D97706]/35" strokeWidth={1.5} />
+      </div>
+      {show && (
+        <img
+          src={item.image ?? undefined}
+          alt={item.name}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      )}
+    </div>
+  );
+}
+
+interface MiniStepperProps {
+  item: MenuItemData;
+  qty: number;
+  onAdd: () => void;
+  onDec: () => void;
+}
+
+function MiniStepper({ item, qty, onAdd, onDec }: MiniStepperProps) {
+  if (qty === 0) {
+    return (
+      <button
+        onClick={onAdd}
+        aria-label={`Add ${item.name} to order`}
+        className="grid place-items-center w-9 h-9 rounded-full bg-[#1C1917] text-white hover:bg-[#1C1917]/85 transition active:scale-95"
+      >
+        <Plus className="w-4 h-4 text-[#F59E0B]" />
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-0.5 bg-[#1C1917] text-white rounded-full p-0.5">
+      <button
+        onClick={onDec}
+        aria-label={`Remove one ${item.name}`}
+        className="grid place-items-center w-7 h-7 rounded-full hover:bg-white/10 transition active:scale-95"
+      >
+        <Minus className="w-3 h-3" />
+      </button>
+      <span className="w-5 text-center font-mono text-[12px]">{qty}</span>
+      <button
+        onClick={onAdd}
+        aria-label={`Add one more ${item.name}`}
+        className="grid place-items-center w-7 h-7 rounded-full hover:bg-white/10 transition active:scale-95"
+      >
+        <Plus className="w-3 h-3" />
+      </button>
     </div>
   );
 }
