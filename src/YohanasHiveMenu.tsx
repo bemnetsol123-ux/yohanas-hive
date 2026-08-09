@@ -21,6 +21,7 @@ import {
   Trash2,
   Send,
   MessageCircle,
+  Sparkles,
 } from "lucide-react";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
@@ -170,6 +171,9 @@ type Copy = {
   sunday: string;
   resultsFor: (n: number, q: string) => string;
   openCart: (n: number) => string;
+  specials: string;
+  specialsTitle: string;
+  specialsNote: string;
 };
 
 const COPY: Record<Lang, Copy> = {
@@ -209,6 +213,9 @@ const COPY: Record<Lang, Copy> = {
     sunday: "Sunday: 7:00am – 8:00pm",
     resultsFor: (n, q) => `${n} result${n === 1 ? "" : "s"} for “${q}”`,
     openCart: (n) => `Open your order${n > 0 ? `, ${n} items` : ""}`,
+    specials: "Specials",
+    specialsTitle: "Today's Specials",
+    specialsNote: "While it lasts · ask our team",
   },
   am: {
     tagline: "ቡና፣ ኩሽና እና ማህበረሰብ",
@@ -246,10 +253,15 @@ const COPY: Record<Lang, Copy> = {
     sunday: "እሁድ: 7:00 ጥዋት – 8:00 ምሽት",
     resultsFor: (n, q) => (n === 1 ? `1 ውጤት ለ “${q}”` : `${n} ውጤቶች ለ “${q}”`),
     openCart: (n) => `ትዕዛዝዎን ይክፈቱ${n > 0 ? ` (${n} ዓይነቶች)` : ""}`,
+    specials: "ልዩ",
+    specialsTitle: "የዛሬ ልዩዎች",
+    specialsNote: "እስኪያለቅ ድረስ · ቡድናችንን ይጠይቁ",
   },
 };
 
 const POPULAR_IDS = [1, 22, 31, 32];
+
+const SPECIALS_IDS = [7, 22, 31, 32];
 
 type ActiveFilter = "all" | CategoryId;
 
@@ -265,8 +277,18 @@ export default function YohanasHiveMenu() {
   const [cartOpen, setCartOpen] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [showTop, setShowTop] = useState(false);
+  const [specialsOpen, setSpecialsOpen] = useState(false);
 
   const t = COPY[lang];
+
+  useEffect(() => {
+    if (!specialsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSpecialsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [specialsOpen]);
 
   useEffect(() => {
     const markerBase = () => (window.innerWidth >= 640 ? 84 : 150);
@@ -330,6 +352,8 @@ export default function YohanasHiveMenu() {
     [cart]
   );
 
+  const cartBarVisible = cartCount > 0 && !cartOpen;
+
   const add = (id: number) => setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }));
   const dec = (id: number) =>
     setCart((c) => {
@@ -388,6 +412,14 @@ export default function YohanasHiveMenu() {
 
   const popular = POPULAR_IDS.map((id) => ITEMS.find((i) => i.id === id)).filter(
     (i): i is MenuItem => Boolean(i)
+  );
+
+  const specials = useMemo(
+    () =>
+      SPECIALS_IDS.map((id) => ITEMS.find((i) => i.id === id)).filter(
+        (i): i is MenuItem => Boolean(i)
+      ),
+    []
   );
 
   return (
@@ -850,6 +882,137 @@ export default function YohanasHiveMenu() {
           </div>
         </div>
       )}
+
+      {/* Today's specials */}
+      {specialsOpen && (
+        <div
+          className="fixed inset-0 z-30 fade-in"
+          onClick={() => setSpecialsOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <button
+        onClick={() => setSpecialsOpen((o) => !o)}
+        aria-expanded={specialsOpen}
+        aria-label={t.specialsTitle}
+        className={`fixed left-4 sm:left-6 z-40 flex items-center gap-2 bg-[#F59E0B] text-[#1C1917] font-body text-[13px] font-semibold pl-3 pr-4 py-2.5 rounded-full shadow-[0_8px_24px_-8px_rgba(245,158,11,0.7)] hover:shadow-[0_10px_28px_-8px_rgba(245,158,11,0.9)] transition active:scale-95 ${
+          cartBarVisible ? "bottom-24 sm:bottom-6" : "bottom-6"
+        }`}
+      >
+        <Sparkles className="w-4 h-4" />
+        {t.specials}
+      </button>
+      {specialsOpen && (
+        <div
+          className={`fixed left-4 sm:left-6 z-40 w-[calc(100vw-2rem)] max-w-[22rem] ${
+            cartBarVisible ? "bottom-40 sm:bottom-28" : "bottom-20 sm:bottom-28"
+          }`}
+        >
+          <div className="bg-white border border-[#E7E5E4] rounded-2xl shadow-[0_24px_48px_-16px_rgba(28,25,23,0.3)] overflow-hidden rise-in">
+            <div className="flex items-center justify-between px-4 py-3 bg-[#FEF3C7]/60 border-b border-[#FDE68A]/50">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#B45309]" />
+                <h3 className="font-display font-semibold text-[15px] text-[#1C1917]">{t.specialsTitle}</h3>
+              </div>
+              <button
+                onClick={() => setSpecialsOpen(false)}
+                aria-label="Close specials"
+                className="grid place-items-center w-8 h-8 rounded-full bg-white text-[#78716C] hover:text-[#1C1917] border border-[#E7E5E4] transition active:scale-95"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="max-h-[42vh] overflow-y-auto divide-y divide-[#E7E5E4]/70">
+              {specials.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                  <MiniThumb item={item} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display font-semibold text-[15px] text-[#1C1917] truncate">
+                      {itemName(item, lang)}
+                    </p>
+                    <p className="font-mono text-[12px] font-medium text-[#B45309]">Br {item.price}</p>
+                  </div>
+                  <MiniStepper
+                    item={item}
+                    qty={cart[item.id] ?? 0}
+                    onAdd={() => add(item.id)}
+                    onDec={() => dec(item.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+            <div className="px-4 py-2.5 bg-[#FAF7F2] border-t border-[#E7E5E4] text-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A29E]">
+              {t.specialsNote}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface MiniThumbProps {
+  item: MenuItem;
+}
+
+function MiniThumb({ item }: MiniThumbProps) {
+  const cat = CATEGORIES.find((c) => c.id === item.category) ?? CATEGORIES[0];
+  const [failed, setFailed] = useState(false);
+  const show = Boolean(item.image) && !failed;
+  return (
+    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#F4EFE5] shrink-0">
+      <div className="absolute inset-0 grid place-items-center">
+        <cat.icon className="w-5 h-5 text-[#D97706]/35" strokeWidth={1.5} />
+      </div>
+      {show && (
+        <img
+          src={item.image}
+          alt={item.name}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      )}
+    </div>
+  );
+}
+
+interface MiniStepperProps {
+  item: MenuItem;
+  qty: number;
+  onAdd: () => void;
+  onDec: () => void;
+}
+
+function MiniStepper({ item, qty, onAdd, onDec }: MiniStepperProps) {
+  if (qty === 0) {
+    return (
+      <button
+        onClick={onAdd}
+        aria-label={`Add ${item.name} to order`}
+        className="grid place-items-center w-9 h-9 rounded-full bg-[#1C1917] text-white hover:bg-[#1C1917]/85 transition active:scale-95"
+      >
+        <Plus className="w-4 h-4 text-[#F59E0B]" />
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-0.5 bg-[#1C1917] text-white rounded-full p-0.5">
+      <button
+        onClick={onDec}
+        aria-label={`Remove one ${item.name}`}
+        className="grid place-items-center w-7 h-7 rounded-full hover:bg-white/10 transition active:scale-95"
+      >
+        <Minus className="w-3 h-3" />
+      </button>
+      <span className="w-5 text-center font-mono text-[12px]">{qty}</span>
+      <button
+        onClick={onAdd}
+        aria-label={`Add one more ${item.name}`}
+        className="grid place-items-center w-7 h-7 rounded-full hover:bg-white/10 transition active:scale-95"
+      >
+        <Plus className="w-3 h-3" />
+      </button>
     </div>
   );
 }
